@@ -15,6 +15,13 @@ except ImportError:
 from pathlib import Path
 from typing import Any
 
+from ..domain.models import (
+    EstimatedNutritionComponent,
+    NutritionComponent,
+    NutritionFood,
+    NutritionTotals,
+)
+
 
 def normalize_food_name(value: str) -> str:
     """Normalize Vietnamese/English model labels for catalog matching."""
@@ -131,7 +138,7 @@ class NutritionCatalog:
         *,
         estimated_portion_g: float | None = None,
         portion_method: str | None = None,
-    ) -> dict[str, Any] | None:
+    ) -> NutritionFood | None:
         profile = self.profile_for(label)
         if profile is None:
             return None
@@ -143,13 +150,18 @@ class NutritionCatalog:
             estimated_portion = max(float(estimated_portion_g), 1.0)
         portion_scale = estimated_portion / base_portion
 
-        public_components: list[dict[str, Any]] = []
-        component_estimates: list[dict[str, Any]] = []
-        totals = {"calories_kcal": 0.0, "protein_g": 0.0, "fat_g": 0.0, "carb_g": 0.0}
+        public_components: list[NutritionComponent] = []
+        component_estimates: list[EstimatedNutritionComponent] = []
+        totals: NutritionTotals = {
+            "calories_kcal": 0.0,
+            "protein_g": 0.0,
+            "fat_g": 0.0,
+            "carb_g": 0.0,
+        }
         for component in profile["components"]:
             ingredient_id = str(component["ingredient_id"])
             ingredient = self.ingredients[ingredient_id]
-            public = {
+            public: NutritionComponent = {
                 "name": str(component.get("name", ingredient["name"])),
                 "default_g": clean_number(float(component["default_g"])),
                 "cal_per_100g": clean_number(float(ingredient["cal_per_100g"])),
@@ -161,17 +173,26 @@ class NutritionCatalog:
 
             component_weight = float(component["default_g"]) * portion_scale
             factor = component_weight / 100.0
-            calculated_nutrients = {
+            calculated_nutrients: NutritionTotals = {
                 "calories_kcal": float(public["cal_per_100g"]) * factor,
                 "protein_g": float(public["protein"]) * factor,
                 "fat_g": float(public["fat"]) * factor,
                 "carb_g": float(public["carb"]) * factor,
             }
-            estimate = {
+            calculation_outputs: NutritionTotals = {
+                "calories_kcal": round(calculated_nutrients["calories_kcal"], 6),
+                "protein_g": round(calculated_nutrients["protein_g"], 6),
+                "fat_g": round(calculated_nutrients["fat_g"], 6),
+                "carb_g": round(calculated_nutrients["carb_g"], 6),
+            }
+            estimate: EstimatedNutritionComponent = {
                 "ingredient_id": ingredient_id,
                 "name": public["name"],
                 "estimated_g": round(component_weight, 1),
-                **{key: round(value, 1) for key, value in calculated_nutrients.items()},
+                "calories_kcal": round(calculated_nutrients["calories_kcal"], 1),
+                "protein_g": round(calculated_nutrients["protein_g"], 1),
+                "fat_g": round(calculated_nutrients["fat_g"], 1),
+                "carb_g": round(calculated_nutrients["carb_g"], 1),
                 "basis": "catalog_prior",
                 "calculation": {
                     "model": "per_100g_nutrition_scaling",
@@ -185,16 +206,19 @@ class NutritionCatalog:
                         "component_weight_basis": "catalog_prior",
                     },
                     "intermediate": {"portion_factor": round(factor, 8)},
-                    "outputs": {
-                        key: round(value, 6) for key, value in calculated_nutrients.items()
-                    },
+                    "outputs": calculation_outputs,
                 },
             }
             component_estimates.append(estimate)
             for nutrient in totals:
                 totals[nutrient] += float(estimate[nutrient])
 
-        rounded_totals = {key: round(value, 1) for key, value in totals.items()}
+        rounded_totals: NutritionTotals = {
+            "calories_kcal": round(totals["calories_kcal"], 1),
+            "protein_g": round(totals["protein_g"], 1),
+            "fat_g": round(totals["fat_g"], 1),
+            "carb_g": round(totals["carb_g"], 1),
+        }
         return {
             "food_id": str(profile["food_id"]),
             "name": str(profile["name"]),
@@ -317,7 +341,7 @@ class NutritionDB:
         *,
         estimated_portion_g: float | None = None,
         portion_method: str | None = None,
-    ) -> dict[str, Any] | None:
+    ) -> NutritionFood | None:
         import os
         if (not self.db_config and not os.getenv("DATABASE_URL")) or not self._dish_map:
             return self.fallback_catalog.analyze(label, estimated_portion_g=estimated_portion_g, portion_method=portion_method) if self.fallback_catalog else None
@@ -363,12 +387,17 @@ class NutritionDB:
                 estimated_portion = max(float(estimated_portion_g), 1.0)
             portion_scale = estimated_portion / base_portion
 
-            public_components = []
-            component_estimates = []
-            totals = {"calories_kcal": 0.0, "protein_g": 0.0, "fat_g": 0.0, "carb_g": 0.0}
+            public_components: list[NutritionComponent] = []
+            component_estimates: list[EstimatedNutritionComponent] = []
+            totals: NutritionTotals = {
+                "calories_kcal": 0.0,
+                "protein_g": 0.0,
+                "fat_g": 0.0,
+                "carb_g": 0.0,
+            }
             
             for r in rows:
-                public = {
+                public: NutritionComponent = {
                     "name": str(r["ingredient_name"]),
                     "default_g": clean_number(float(r["default_g"])),
                     "cal_per_100g": clean_number(float(r["cal_per_100g"])),
@@ -381,18 +410,27 @@ class NutritionDB:
                 component_weight = float(r["default_g"]) * portion_scale
                 factor = component_weight / 100.0
                 
-                calculated_nutrients = {
+                calculated_nutrients: NutritionTotals = {
                     "calories_kcal": float(r["cal_per_100g"]) * factor,
                     "protein_g": float(r["protein_per_100g"]) * factor,
                     "fat_g": float(r["fat_per_100g"]) * factor,
                     "carb_g": float(r["carb_per_100g"]) * factor,
                 }
                 
-                estimate = {
+                calculation_outputs: NutritionTotals = {
+                    "calories_kcal": round(calculated_nutrients["calories_kcal"], 6),
+                    "protein_g": round(calculated_nutrients["protein_g"], 6),
+                    "fat_g": round(calculated_nutrients["fat_g"], 6),
+                    "carb_g": round(calculated_nutrients["carb_g"], 6),
+                }
+                estimate: EstimatedNutritionComponent = {
                     "ingredient_id": str(r["ingredient_id"]),
                     "name": public["name"],
                     "estimated_g": round(component_weight, 1),
-                    **{key: round(value, 1) for key, value in calculated_nutrients.items()},
+                    "calories_kcal": round(calculated_nutrients["calories_kcal"], 1),
+                    "protein_g": round(calculated_nutrients["protein_g"], 1),
+                    "fat_g": round(calculated_nutrients["fat_g"], 1),
+                    "carb_g": round(calculated_nutrients["carb_g"], 1),
                     "basis": "catalog_prior",
                     "calculation": {
                         "model": "per_100g_nutrition_scaling",
@@ -406,16 +444,19 @@ class NutritionDB:
                             "component_weight_basis": "catalog_prior",
                         },
                         "intermediate": {"portion_factor": round(factor, 8)},
-                        "outputs": {
-                            key: round(value, 6) for key, value in calculated_nutrients.items()
-                        },
+                        "outputs": calculation_outputs,
                     },
                 }
                 component_estimates.append(estimate)
                 for nutrient in totals:
                     totals[nutrient] += float(estimate[nutrient])
 
-            rounded_totals = {key: round(value, 1) for key, value in totals.items()}
+            rounded_totals: NutritionTotals = {
+                "calories_kcal": round(totals["calories_kcal"], 1),
+                "protein_g": round(totals["protein_g"], 1),
+                "fat_g": round(totals["fat_g"], 1),
+                "carb_g": round(totals["carb_g"], 1),
+            }
             
             dish_id = str(rows[0]["dish_id"])
             return {
