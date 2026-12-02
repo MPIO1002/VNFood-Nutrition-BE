@@ -2,8 +2,70 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Any
+from typing_extensions import TypedDict
 
 import numpy as np
+
+
+NutritionNumber = int | float
+
+
+class NutritionTotals(TypedDict):
+    calories_kcal: float
+    protein_g: float
+    fat_g: float
+    carb_g: float
+
+
+class NutritionComponent(TypedDict):
+    name: str
+    default_g: NutritionNumber
+    cal_per_100g: NutritionNumber
+    protein: float
+    fat: float
+    carb: float
+
+
+class NutritionComponentCalculation(TypedDict):
+    model: str
+    formula: str
+    inputs: dict[str, NutritionNumber | str]
+    intermediate: dict[str, float]
+    outputs: NutritionTotals
+
+
+class EstimatedNutritionComponent(TypedDict):
+    ingredient_id: str
+    name: str
+    estimated_g: float
+    calories_kcal: float
+    protein_g: float
+    fat_g: float
+    carb_g: float
+    basis: str
+    calculation: NutritionComponentCalculation
+
+
+class NutritionTotalCalculation(TypedDict):
+    model: str
+    formula: str
+    component_count: int
+    outputs: NutritionTotals
+
+
+class NutritionFood(TypedDict):
+    food_id: str
+    name: str
+    base_portion_g: NutritionNumber
+    components: list[NutritionComponent]
+    estimated_portion_g: float
+    estimated_components: list[EstimatedNutritionComponent]
+    estimated_totals: NutritionTotals
+    total_calculation: NutritionTotalCalculation
+    analysis_basis: str
+    data_quality: str
+    nutrition_reference: str
+    notes: list[str]
 
 
 @dataclass(frozen=True)
@@ -84,7 +146,7 @@ class AnalysisItem:
     bbox: BoundingBox
     polygons: list[list[list[int]]]
     portion: PortionEstimate
-    food: dict[str, Any] | None = None
+    food: NutritionFood | None = None
 
     def to_dict(self) -> dict[str, Any]:
         result = {
@@ -132,7 +194,7 @@ class AnalysisResult:
         compact: bool = True,
         unwrap_single: bool = True,
     ) -> dict[str, Any]:
-        from .nutrition import NutritionCatalog
+        from ..repositories.nutrition import NutritionCatalog
 
         foods = [item.food for item in self.items if item.food is not None]
         if compact:
