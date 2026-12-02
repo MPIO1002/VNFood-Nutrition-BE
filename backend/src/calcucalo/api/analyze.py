@@ -15,11 +15,11 @@ from ..services.cloudinary_upload import cloudinary_is_configured, upload_image 
 from ..services.visualize import render_overlay
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
-router = APIRouter(prefix="/api/v1/analyze", tags=["analyze"])
+router = APIRouter(prefix="/api/v1/food/analyze", tags=["analyze"])
 _logger = logging.getLogger(__name__)
 
 @router.post(
-    "/api/v1/food/analyze",
+    "",
     summary="Analyze food image",
     description=(
         "Upload a food image (max 15 MB). Returns detected dishes, nutrition estimates "
