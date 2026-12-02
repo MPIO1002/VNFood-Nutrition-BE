@@ -5,8 +5,9 @@ from datetime import date, datetime, timedelta, timezone
 from enum import Enum
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status, UploadFile, File
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator, model_validator
+from ..services.cloudinary_upload import CloudinaryUploadError, cloudinary_is_configured, upload_image as _cld_upload
 
 from ..core.database import get_database
 from ..repositories.nutrition_tracking import (
@@ -332,6 +333,8 @@ class MealCreateRequest(BaseModel):
             )
         return self
 
+class ImageUploadResponse(BaseModel):
+    image_url: str
 
 class MealResponse(BaseModel):
     id: int
@@ -432,6 +435,26 @@ def calculate_daily_nutrition(
         **_metabolism_payload(result),
     }
 
+@router.post("/image", response_model=ImageUploadResponse, status_code=status.HTTP_201_CREATED)
+async def upload_meal_image(
+    image: Annotated[UploadFile, File()],
+):
+    if cloudinary_is_configured():
+        try:
+            payload = await image.read()
+            filename = image.filename or "food.jpg"
+            image_url = _cld_upload(payload, filename=filename)
+
+            return ImageUploadResponse(image_url=image_url)
+        except CloudinaryUploadError:
+            raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Can't upload image")
+        except Exception:
+            logger.warning(
+                "Cloudinary upload failed inside food/analyze; continuing without image_url",
+                exc_info=True,
+            )
+    else:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Image upload service is unavailable")
 
 @router.post("/meals", response_model=MealResponse, status_code=status.HTTP_201_CREATED)
 def create_meal(

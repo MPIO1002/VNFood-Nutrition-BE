@@ -1,20 +1,15 @@
 from __future__ import annotations
 
-import base64
 import logging
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
-import cv2
-import numpy as np
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel, ConfigDict, model_validator
 from PIL import UnidentifiedImageError
 
 from ..domain.models import NutritionFood
 from ..services.analyzer import FoodImageAnalyzer
-from ..services.cloudinary_upload import cloudinary_is_configured, upload_image as _cld_upload
-from ..services.visualize import render_overlay
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 router = APIRouter(prefix="/api/v1/food/analyze", tags=["analyze"])
@@ -186,40 +181,9 @@ async def analyze_food(
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
-    # Generate visualization overlay
-    nparr = np.frombuffer(payload, np.uint8)
-    image_rgb = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
-    if image_rgb is None:
-        raise HTTPException(status_code=400, detail="Invalid image file")
-
     if response_format == "nutrition":
         out = result.to_nutrition_dict(compact=True, unwrap_single=True)
     else:
         out = result.to_dict()
-
-    # ------------------------------------------------------------------
-    # Auto-upload original image to Cloudinary (best-effort).
-    #
-    # When Cloudinary is configured, the original food photo is uploaded
-    # and image_url is returned alongside the analysis result.
-    # The frontend should pass this URL to POST /api/v1/meals so that
-    # each meal log has a photo — enabling image display in statistics,
-    # daily/weekly history and progress tracking views.
-    #
-    # Upload failure NEVER blocks the analysis response; image_url is
-    # simply null in that case.
-    # ------------------------------------------------------------------
-    # image_url: str | None = None
-    # if cloudinary_is_configured():
-    #     try:
-    #         filename = image.filename or "food.jpg"
-    #         image_url = _cld_upload(payload, filename=filename)
-    #     except Exception:
-    #         _logger.warning(
-    #             "Cloudinary upload failed inside food/analyze; continuing without image_url",
-    #             exc_info=True,
-    #         )
-
-    # out["image_url"] = image_url  # Cloudinary URL or null
 
     return AnalyzeFoodResponse.model_validate(out)
