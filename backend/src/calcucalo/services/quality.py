@@ -1,12 +1,30 @@
 from __future__ import annotations
 
-from typing import Any
+from typing import Literal, TypedDict
 
 import cv2
 import numpy as np
 
 
-def assess_image_quality(image_rgb: np.ndarray) -> dict[str, Any]:
+class ImageQualitySignals(TypedDict):
+    width_px: int
+    height_px: int
+    brightness_mean: float
+    dark_pixel_ratio: float
+    bright_pixel_ratio: float
+    blur_variance: float
+
+
+class ImageQuality(TypedDict):
+    status: Literal["good", "review"]
+    score: float
+    signals: ImageQualitySignals
+    issues: list[str]
+    recommendations: list[str]
+    limitations: list[str]
+
+
+def assess_image_quality(image_rgb: np.ndarray) -> ImageQuality:
     """Return lightweight capture-quality signals for one RGB food image.
 
     These checks do not score whether the food prediction is correct. They only
@@ -47,7 +65,7 @@ def assess_image_quality(image_rgb: np.ndarray) -> dict[str, Any]:
         "Chụp gần vuông góc với mặt đĩa và giữ trọn đĩa/bát trong khung hình."
     )
     score = max(0.0, min(1.0, 1.0 - penalties))
-    status = "good" if not issues else "review"
+    status: Literal["good", "review"] = "good" if not issues else "review"
     return {
         "status": status,
         "score": round(score, 3),
