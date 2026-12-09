@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from functools import lru_cache
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -9,12 +8,8 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from ..core.database import database_is_configured
-from ..repositories.nutrition import NutritionDB
 from ..services.analyzer import FoodImageAnalyzer
 from ..services.cloudinary_upload import cloudinary_is_configured
-from ..services.detector import create_detector
-from ..services.portion import PortionEstimator
-from ..services.segmenter import create_segmenter
 from .auth import router as auth_router
 from .diary import router as diary_router
 from .ingredients import router as ingredients_router
