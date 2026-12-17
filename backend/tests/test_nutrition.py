@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 
 from calcucalo.domain.models import BoundingBox, Detection
-from calcucalo.repositories.nutrition import NutritionCatalog
+from calcucalo.repositories.nutrition import NutritionCatalog, normalize_food_name
 from calcucalo.services.analyzer import FoodImageAnalyzer
 from calcucalo.services.portion import PortionEstimator
 from calcucalo.services.segmenter import BoundingBoxSegmenter
@@ -104,3 +104,9 @@ def test_dish_detections_are_analyzed_with_catalog() -> None:
     assert food["food_id"] == "VN_COM_TAM"
     assert food["analysis_basis"] == "dish_detection_plus_recipe_catalog"
     assert result.to_nutrition_dict(compact=True, unwrap_single=True)["food_id"] == "VN_COM_TAM"
+
+
+def test_normalize_food_name_preserves_vietnamese_d() -> None:
+    assert normalize_food_name("Bún đậu") == "bun dau"
+    assert normalize_food_name("Đậu hũ") == "dau hu"
+    assert normalize_food_name("Canh bí đỏ") == "canh bi do"

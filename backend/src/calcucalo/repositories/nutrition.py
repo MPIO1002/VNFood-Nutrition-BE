@@ -26,7 +26,8 @@ from ..domain.models import (
 def normalize_food_name(value: str) -> str:
     """Normalize Vietnamese/English model labels for catalog matching."""
     value = re.sub(r"\s*\([^)]*\)\s*$", "", value)
-    value = unicodedata.normalize("NFKD", value.casefold())
+    value = value.casefold().replace("đ", "d")
+    value = unicodedata.normalize("NFKD", value)
     value = "".join(character for character in value if not unicodedata.combining(character))
     return " ".join(re.sub(r"[^a-z0-9]+", " ", value).split())
 

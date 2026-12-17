@@ -4,6 +4,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Response
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -23,6 +24,13 @@ load_dotenv(PROJECT_ROOT / ".env")
 
 EXPECTED_CLASS_COUNT = 88
 app = FastAPI(title="CalcuCalo Vision API", version="0.5.1")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 app.include_router(auth_router)
 app.include_router(analyze_router)
 app.include_router(nutrition_meals_router)
